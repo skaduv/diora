@@ -1,0 +1,19 @@
+# Rust build output
+/target/
+
+# Local editor and operating-system files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local Diora projects, caches, and recording output
+*.diora/
+**/.cache/
+**/assets/recordings/
+*.part
+
+# Local build and diagnostic output
+/dist/
+/coverage/
+*.log
