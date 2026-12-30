@@ -1,0 +1,43 @@
+name: Feature or product proposal
+description: Propose a user-facing capability or product change for review.
+title: "[Proposal]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the product plan before proposing a change. This Issue is for discussion and does not approve implementation or override product scope. Architecture decisions that meet the ADR criteria must be reviewed through an ADR.
+  - type: textarea
+    id: problem
+    attributes:
+      label: User problem
+      description: Who encounters this problem, and in what workflow?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Describe the user-visible result and how it could be verified.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the smallest useful change. Include alternatives if you have considered them.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and constraints
+      description: Note any V1/V2 boundary, platform, data compatibility, privacy, performance, or accessibility implications.
+    validations:
+      required: true
+  - type: input
+    id: references
+    attributes:
+      label: Related product plan, Issue, or ADR
+      description: Link relevant repository documents or Issues when available.
+    validations:
+      required: false

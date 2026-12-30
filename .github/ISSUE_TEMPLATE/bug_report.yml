@@ -1,0 +1,85 @@
+name: Bug report
+description: Report a reproducible defect in Diora or its project documentation.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Diora is in the planning and engineering-initialization stage. For documentation or planning issues, include the affected file and requirement. Do not attach real recordings, project files, credentials, or sensitive logs.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What is wrong, and where did you observe it?
+      placeholder: A concise description of the defect.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Provide a release version or commit hash when available.
+      placeholder: e.g. release version or abbreviated commit hash
+    validations:
+      required: false
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows 11
+        - macOS 14 or later (planned, not yet released)
+        - Other
+        - Not applicable or unknown
+    validations:
+      required: true
+  - type: dropdown
+    id: architecture
+    attributes:
+      label: CPU architecture
+      options:
+        - x86_64
+        - ARM64
+        - Apple Silicon
+        - Other
+        - Not applicable or unknown
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Relevant environment
+      description: Include GPU and driver, media device, or other environment details only when relevant. Remove personal or sensitive information.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Provide the smallest reproducible sequence. For documentation issues, identify the section and conflicting text.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy and safety check
+      options:
+        - label: I removed recordings, project data, credentials, sensitive paths, and other private information from this report.
+          required: true

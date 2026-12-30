@@ -1,3 +1,27 @@
-# Repository instructions
+# AGENTS.md
 
-Read and follow [`AGENT.md`](AGENT.md) for Diora's coding standards. The product and architecture baseline is [`Diora_Product_Plan_v3.md`](Diora_Product_Plan_v3.md).
+## 项目依据
+
+Diora 是原生 Rust 桌面 3D 编排工作台。产品范围、冻结技术决策与验收基线以 [`docs/Diora_Product_Plan_v3.md`](docs/Diora_Product_Plan_v3.md) 为准。修改前阅读相关章节，不在本文件重复完整规划。
+
+## 执行规则
+
+- 先检查实际目录、代码、Cargo 配置、CI 和适用的 `AGENTS.md`。规划中列出的 crate、脚本和 CI 在仓库出现前都不视为已存在。
+- 任务范围、分支、提交、评审和验证约定见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。架构决策记录见 [`docs/adr/README.md`](docs/adr/README.md)。
+- 保持改动聚焦，复用现有实现，保留无关的用户改动。只报告实际运行的检查结果。
+- 不把 V2 能力放入 V1 默认构建。产品负责人或技术负责人尚未批准的架构选择不能当成既定事实。
+
+## Diora 架构约束
+
+- Diora 是原生桌面应用。`diora-app` 负责界面和服务装配，业务真值属于文档层和逻辑引擎。采集与媒体、时空编排两个引擎按规划在同一进程内协作，不默认拆成 Web 前后端或独立服务。
+- `.diora` 工程按规划使用版本化 RON 文件与资产目录。当前没有数据库选型。引入 SQLite、其他数据库或远程数据服务前，完成 ADR 评审并更新受影响的产品或数据契约。
+- Cargo crate 职责和依赖方向按产品规划 §5.5 执行。共享契约不持有窗口、GPU 或媒体设备实现。
+- 工程时间、媒体 PTS、帧率和采样位置使用整数索引或有理数作为权威表示。屏幕、摄像头、系统声音和麦克风保持独立源，并按录制会话单调时钟和 PTS 建立映射。
+- 工程文档由文档层持有。编辑经命令和事务提交并可撤销/重做。渲染使用不可变场景快照，音频混音独立处理。
+- 工程格式需要版本和迁移测试。保存采用安全写入流程，缓存可重建。UI 主线程不得执行阻塞式采集、媒体、磁盘或 GPU 工作。
+- 采集必须由用户明确选择来源并授权。日志不得写入录制画面、音频、键入文本或敏感窗口内容。依赖与 FFmpeg 发布遵守产品规划中的许可约束。
+
+## 验证
+
+- 根据实际 Cargo 配置和 CI 选择检查。Cargo Workspace 建立后，基础检查为 `cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets --locked -- -D warnings` 和 `cargo test --workspace --locked`。
+- 行为改动补充针对性测试。平台或硬件检查注明目标设备、实际命令和未覆盖条件。不得把跳过的检查说成通过。

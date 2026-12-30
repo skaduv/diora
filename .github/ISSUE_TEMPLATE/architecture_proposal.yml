@@ -1,0 +1,43 @@
+name: Architecture proposal
+description: Start discussion of a technical decision that may require an ADR.
+title: "[Architecture]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to frame a decision. It does not authorize implementation. Follow the repository's ADR process for decisions with long-term architectural impact.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Decision to make
+      description: State the problem and why it needs a project-level decision.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints and decision drivers
+      description: Separate verified facts, product constraints, and assumptions.
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Feasible options and trade-offs
+      description: Compare options using the same criteria, including costs and risks.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Expected impact
+      description: Note affected crates, data formats, platforms, dependencies, privacy, testing, and migration work.
+    validations:
+      required: true
+  - type: input
+    id: references
+    attributes:
+      label: Related product plan, Issue, or ADR
+      description: Link relevant repository documents when available.
+    validations:
+      required: false
