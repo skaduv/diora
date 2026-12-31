@@ -30,12 +30,7 @@ Diora 不在应用内托管或运行网页。网页与软件内容通过用户�
 - [贡献与协作约定](CONTRIBUTING.md)
 - [ADR 流程](docs/adr/README.md)
 - [ADR 模板](docs/adr/adr-template.md)
-- [安全漏洞报告说明](SECURITY.md)
 
 ## 参与项目
 
 请先阅读[贡献与协作约定](CONTRIBUTING.md)。提交 Issue 前选择合适的问题模板。涉及持久化、依赖路线、线程与进程边界、时间契约、平台承诺或隐私安全模型的技术决策，按 [ADR 流程](docs/adr/README.md)评审。
-
-## 安全
-
-请勿在公开 Issue、PR 或讨论中披露漏洞细节。报告方式见 [SECURITY.md](SECURITY.md)。不要向仓库提交真实录制画面、音频、工程文件或含敏感信息的日志。
