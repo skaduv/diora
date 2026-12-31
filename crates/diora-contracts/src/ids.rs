@@ -295,3 +295,126 @@ impl<'de> Deserialize<'de> for ContentHash {
         Self::from_hex(&hex).map_err(serde::de::Error::custom)
     }
 }
+
+/// Lexically validated forward-slash relative path rooted inside a `.diora` project package.
+///
+/// Rejects empty strings, leading/trailing whitespace, control/NUL characters, backslashes,
+/// drive/ADS colons, leading/trailing slashes, empty path segments, `.`, and `..` on both
+/// construction and deserialization.
+///
+/// Note: File-system I/O layers (`diora-document`, `diora-media`) must still verify at open/write
+/// time that canonicalized paths (including symlink resolution) remain within the project root.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(into = "String", try_from = "String")]
+pub struct ProjectRelativePath(String);
+
+impl ProjectRelativePath {
+    /// Creates a validated `ProjectRelativePath`.
+    pub fn new(path: impl Into<String>) -> Result<Self, ContractValidationError> {
+        let path = path.into();
+        validate_project_relative_path(&path)?;
+        Ok(Self(path))
+    }
+
+    /// Returns the normalized relative path string.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// Returns `true` if the path ends with `suffix`.
+    #[must_use]
+    pub fn ends_with(&self, suffix: &str) -> bool {
+        self.0.ends_with(suffix)
+    }
+}
+
+fn validate_project_relative_path(path: &str) -> Result<(), ContractValidationError> {
+    if path.is_empty() {
+        return Err(ContractValidationError::InvalidRelativePath {
+            reason: String::from("path must not be empty"),
+        });
+    }
+    if path != path.trim() {
+        return Err(ContractValidationError::InvalidRelativePath {
+            reason: String::from("path must not have leading or trailing whitespace"),
+        });
+    }
+    if path.chars().any(char::is_control) {
+        return Err(ContractValidationError::InvalidRelativePath {
+            reason: String::from("path must not contain control or NUL characters"),
+        });
+    }
+    if path.contains('\\') {
+        return Err(ContractValidationError::InvalidRelativePath {
+            reason: String::from("path must use forward slashes '/' rather than '\\'"),
+        });
+    }
+    if path.starts_with('/') || path.ends_with('/') {
+        return Err(ContractValidationError::InvalidRelativePath {
+            reason: String::from("path must be relative without leading or trailing '/'"),
+        });
+    }
+
+    for segment in path.split('/') {
+        if segment.is_empty() {
+            return Err(ContractValidationError::InvalidRelativePath {
+                reason: String::from("path must not contain empty segments ('//')"),
+            });
+        }
+        if segment == "." || segment == ".." {
+            return Err(ContractValidationError::InvalidRelativePath {
+                reason: format!("path must not contain traversal segment {segment:?}"),
+            });
+        }
+        if segment.contains(':') {
+            return Err(ContractValidationError::InvalidRelativePath {
+                reason: format!("path segment {segment:?} must not contain ':'"),
+            });
+        }
+    }
+
+    Ok(())
+}
+
+impl AsRef<str> for ProjectRelativePath {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl From<ProjectRelativePath> for String {
+    fn from(value: ProjectRelativePath) -> Self {
+        value.0
+    }
+}
+
+impl TryFrom<String> for ProjectRelativePath {
+    type Error = ContractValidationError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl TryFrom<&str> for ProjectRelativePath {
+    type Error = ContractValidationError;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl fmt::Display for ProjectRelativePath {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl FromStr for ProjectRelativePath {
+    type Err = ContractValidationError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::new(s)
+    }
+}

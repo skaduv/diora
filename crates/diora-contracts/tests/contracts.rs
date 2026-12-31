@@ -12,14 +12,14 @@ use diora_contracts::{
     FlowActorSnapshot, FocusCueKind, FocusCueSnapshot, FormatVersion, FrameIndex, FrameOwnership,
     FramePlaneLayout, FrameRate, FrameRequestPurpose, MaterialSnapshot, MediaAssetDescriptor,
     MediaDuration, MediaFrameDescriptor, MediaPts, MediaTimeRange, MonotonicTimestampNs,
-    NormalizedRect, PickResult, PixelFormat, ProjectId, ProjectTime, QualityTier,
-    RecordingAudioTrackRecord, RecordingSegmentRecord, RecordingSessionId,
-    RecordingSessionManifest, RecordingSourceDescriptor, RecordingState, RecordingTrackKind,
-    RenderDiagnostics, RenderSnapshot, RoundingMode, SampleIndex, SampleRate, ScreenActorSnapshot,
-    ScreenFitMode, SpatialCardSnapshot, SpatialEffectsSnapshot, SubtitleRenderItem,
-    SubtitleTrackSlot, SyncSegmentBoundary, TextStyleSnapshot, TimeError, Timebase, Timecode,
-    TrackId, Transform3D, TransportClockPolicy, VideoCodec, VideoDropStats, VideoEncoderBackend,
-    VideoStreamInfo,
+    NormalizedRect, PickResult, PixelFormat, ProjectId, ProjectRelativePath, ProjectTime,
+    QualityTier, RECORDING_AUDIO_BIT_DEPTH, RECORDING_AUDIO_SAMPLE_RATE, RecordingAudioTrackRecord,
+    RecordingSegmentRecord, RecordingSessionId, RecordingSessionManifest,
+    RecordingSourceDescriptor, RecordingState, RecordingTrackKind, RenderDiagnostics,
+    RenderSnapshot, RoundingMode, SampleIndex, SampleRate, ScreenActorSnapshot, ScreenFitMode,
+    SpatialCardSnapshot, SpatialEffectsSnapshot, SubtitleRenderItem, SubtitleTrackSlot,
+    SyncSegmentBoundary, TextStyleSnapshot, TimeError, Timebase, Timecode, TrackId, Transform3D,
+    TransportClockPolicy, VideoCodec, VideoDropStats, VideoEncoderBackend, VideoStreamInfo,
 };
 use glam::{Quat, Vec2, Vec3};
 
@@ -452,7 +452,7 @@ fn dimensions_4k_proxy_sizing_and_nv12_frame_validation() {
         kind: AssetKind::Video,
         display_name: String::from("demo-capture.mp4"),
         storage: AssetStorageMode::Managed {
-            relative_path: String::from("assets/recordings/screen_0001.mp4"),
+            relative_path: ProjectRelativePath::new("assets/recordings/screen_0001.mp4").unwrap(),
         },
         path_status: AssetPathStatus::Available,
         content_hash: ContentHash::from_bytes([0x11; 32]),
@@ -534,10 +534,10 @@ fn recording_session_manifest_validation_and_recovery_roundtrip() {
                 display_label: String::from("USB Microphone"),
                 target_frame_rate: None,
                 dimensions: None,
-                sample_rate: Some(SampleRate::HZ_48000),
+                sample_rate: Some(SampleRate::HZ_44100),
                 channels: Some(1),
-                bit_depth: Some(24),
-                codec_name: String::from("pcm_s24le"),
+                bit_depth: Some(16),
+                codec_name: String::from("pcm_s16le"),
             },
         ],
         sync_segments: vec![SyncSegmentBoundary {
@@ -561,26 +561,27 @@ fn recording_session_manifest_validation_and_recovery_roundtrip() {
             session_start_pts: MediaPts::new(0, Timebase::MPEG_90KHZ),
             duration: MediaDuration::new(90_000, Timebase::MPEG_90KHZ),
             content_hash: ContentHash::from_bytes([0x22; 32]),
-            relative_path: String::from("assets/recordings/screen_000000.mp4"),
+            relative_path: ProjectRelativePath::new("assets/recordings/screen_000000.mp4").unwrap(),
             starts_with_idr: true,
         }],
         audio_tracks: vec![
             RecordingAudioTrackRecord {
                 source_id: sys_audio_id,
-                relative_path: String::from("assets/recordings/system_audio.wav"),
-                sample_rate: SampleRate::HZ_48000,
+                relative_path: ProjectRelativePath::new("assets/recordings/system_audio.wav")
+                    .unwrap(),
+                sample_rate: RECORDING_AUDIO_SAMPLE_RATE,
                 channels: 2,
-                bit_depth: 24,
+                bit_depth: RECORDING_AUDIO_BIT_DEPTH,
                 session_start_pts: MediaPts::new(0, Timebase::AUDIO_48KHZ),
                 committed_samples: SampleIndex::new(48_000),
                 content_hash: Some(ContentHash::from_bytes([0x33; 32])),
             },
             RecordingAudioTrackRecord {
                 source_id: mic_id,
-                relative_path: String::from("assets/recordings/mic.wav"),
-                sample_rate: SampleRate::HZ_48000,
+                relative_path: ProjectRelativePath::new("assets/recordings/mic.wav").unwrap(),
+                sample_rate: RECORDING_AUDIO_SAMPLE_RATE,
                 channels: 1,
-                bit_depth: 24,
+                bit_depth: RECORDING_AUDIO_BIT_DEPTH,
                 session_start_pts: MediaPts::new(0, Timebase::AUDIO_48KHZ),
                 committed_samples: SampleIndex::new(48_000),
                 content_hash: Some(ContentHash::from_bytes([0x44; 32])),
@@ -593,7 +594,9 @@ fn recording_session_manifest_validation_and_recovery_roundtrip() {
             frames_dropped: 1,
             max_frame_interval_ns: 33_333_333,
         }],
-        quarantined_part_files: vec![String::from("assets/recordings/screen_000001.mp4.part")],
+        quarantined_part_files: vec![
+            ProjectRelativePath::new("assets/recordings/screen_000001.mp4.part").unwrap(),
+        ],
     };
 
     manifest.validate().expect("valid recording manifest");
@@ -609,7 +612,8 @@ fn recording_session_manifest_validation_and_recovery_roundtrip() {
 
     // Reject uncommitted `.part` path in committed video_segments
     let mut part_path = manifest.clone();
-    part_path.video_segments[0].relative_path = String::from("assets/recordings/seg.mp4.part");
+    part_path.video_segments[0].relative_path =
+        ProjectRelativePath::new("assets/recordings/seg.mp4.part").unwrap();
     assert!(matches!(
         part_path.validate(),
         Err(ContractValidationError::InvalidRecordingManifest { .. })
@@ -1126,5 +1130,331 @@ fn recording_manifest_rejects_duplicate_and_unknown_sources() {
     assert!(matches!(
         unknown_mapping_manifest.validate(),
         Err(ContractValidationError::InvalidRecordingManifest { .. })
+    ));
+}
+
+#[test]
+fn project_relative_path_rejects_escape_and_unsafe_forms() {
+    for valid in [
+        "manifest.ron",
+        "assets/recordings/screen_000000.mp4",
+        ".cache/proxies/video_1080p.mp4",
+        "assets/video/demo..v2.mp4",
+    ] {
+        let p = ProjectRelativePath::new(valid).expect("valid project-relative path");
+        assert_eq!(p.as_str(), valid);
+        roundtrip_ron(&p);
+    }
+
+    for invalid in [
+        "",
+        "   ",
+        " assets/a.mp4",
+        "assets/a.mp4 ",
+        "../../outside.mp4",
+        "assets/../outside.mp4",
+        "assets/./a.mp4",
+        ".",
+        "..",
+        "/etc/passwd",
+        "assets/recordings/",
+        "assets//a.mp4",
+        r"assets\recordings\a.mp4",
+        r"..\outside.mp4",
+        "C:/Users/secret.mp4",
+        "C:secret.mp4",
+        "assets/clip.mp4:stream",
+        "assets/\0hidden.mp4",
+        "assets/\nnewline.mp4",
+    ] {
+        assert!(
+            matches!(
+                ProjectRelativePath::new(invalid),
+                Err(ContractValidationError::InvalidRelativePath { .. })
+            ),
+            "expected {invalid:?} to be rejected"
+        );
+        let ron_str = ron::to_string(invalid).unwrap();
+        assert!(
+            ron::from_str::<ProjectRelativePath>(&ron_str).is_err(),
+            "expected RON deserialization of {invalid:?} to fail"
+        );
+    }
+
+    // Tampered Managed asset RON must fail deserialization immediately.
+    let tampered = r#"Managed(relative_path: "../../outside.mp4")"#;
+    assert!(ron::from_str::<AssetStorageMode>(tampered).is_err());
+}
+
+#[test]
+fn recording_manifest_enforces_source_track_sync_and_audio_format_invariants() {
+    let screen_id = CaptureSourceId::new_v4();
+    let mic_id = CaptureSourceId::new_v4();
+
+    let base_manifest = RecordingSessionManifest {
+        schema_version: CONTRACT_SCHEMA_VERSION,
+        session_id: RecordingSessionId::new_v4(),
+        project_id: ProjectId::new_v4(),
+        created_wall_clock_rfc3339: String::from("2026-12-30T22:00:00Z"),
+        session_start_monotonic_ns: MonotonicTimestampNs::from_nanos(1_000),
+        state: RecordingState::Recording,
+        sources: vec![
+            RecordingSourceDescriptor {
+                source_id: screen_id,
+                track_kind: RecordingTrackKind::ScreenVideo,
+                source_kind: CaptureSourceKind::Window,
+                display_label: String::from("Browser"),
+                target_frame_rate: Some(FrameRate::FPS_60),
+                dimensions: Some(Dimensions2D::HD_1080P),
+                sample_rate: None,
+                channels: None,
+                bit_depth: None,
+                codec_name: String::from("h264"),
+            },
+            RecordingSourceDescriptor {
+                source_id: mic_id,
+                track_kind: RecordingTrackKind::MicrophoneAudio,
+                source_kind: CaptureSourceKind::Microphone,
+                display_label: String::from("Mic"),
+                target_frame_rate: None,
+                dimensions: None,
+                sample_rate: Some(SampleRate::HZ_44100),
+                channels: Some(1),
+                bit_depth: Some(16),
+                codec_name: String::from("pcm_s16le"),
+            },
+        ],
+        sync_segments: vec![],
+        clock_mappings: vec![ClockMappingRecord {
+            source_id: screen_id,
+            sync_segment_index: 0,
+            session_monotonic_ns: MonotonicTimestampNs::from_nanos(1_000),
+            source_pts: MediaPts::zero(Timebase::MPEG_90KHZ),
+            session_pts: MediaPts::zero(Timebase::MPEG_90KHZ),
+            measured_drift_ns: 0,
+        }],
+        video_segments: vec![RecordingSegmentRecord {
+            source_id: screen_id,
+            segment_index: 0,
+            sync_segment_index: 0,
+            session_start_pts: MediaPts::zero(Timebase::MPEG_90KHZ),
+            duration: MediaDuration::new(90_000, Timebase::MPEG_90KHZ),
+            content_hash: ContentHash::from_bytes([0x10; 32]),
+            relative_path: ProjectRelativePath::new("assets/recordings/screen_0.mp4").unwrap(),
+            starts_with_idr: true,
+        }],
+        audio_tracks: vec![RecordingAudioTrackRecord {
+            source_id: mic_id,
+            relative_path: ProjectRelativePath::new("assets/recordings/mic.wav").unwrap(),
+            sample_rate: RECORDING_AUDIO_SAMPLE_RATE,
+            channels: 1,
+            bit_depth: RECORDING_AUDIO_BIT_DEPTH,
+            session_start_pts: MediaPts::zero(Timebase::AUDIO_48KHZ),
+            committed_samples: SampleIndex::new(48_000),
+            content_hash: Some(ContentHash::from_bytes([0x20; 32])),
+        }],
+        video_stats: vec![],
+        quarantined_part_files: vec![],
+    };
+    base_manifest.validate().expect("valid base manifest");
+
+    // 1. Contradictory source_kind / track_kind pairings must be rejected.
+    for (track_kind, source_kind) in [
+        (
+            RecordingTrackKind::ScreenVideo,
+            CaptureSourceKind::Microphone,
+        ),
+        (RecordingTrackKind::ScreenVideo, CaptureSourceKind::Camera),
+        (RecordingTrackKind::CameraVideo, CaptureSourceKind::Display),
+        (
+            RecordingTrackKind::SystemAudio,
+            CaptureSourceKind::Microphone,
+        ),
+        (
+            RecordingTrackKind::MicrophoneAudio,
+            CaptureSourceKind::SystemAudio,
+        ),
+    ] {
+        let mut m = base_manifest.clone();
+        m.sources[0].track_kind = track_kind;
+        m.sources[0].source_kind = source_kind;
+        assert!(
+            matches!(
+                m.validate(),
+                Err(ContractValidationError::InvalidRecordingManifest { .. })
+            ),
+            "expected ({track_kind:?}, {source_kind:?}) mismatch to be rejected"
+        );
+    }
+
+    // 2. Dangling sync_segment_index when sync_segments is empty must be rejected.
+    let mut bad_mapping_sync = base_manifest.clone();
+    bad_mapping_sync.clock_mappings[0].sync_segment_index = 99;
+    assert!(matches!(
+        bad_mapping_sync.validate(),
+        Err(ContractValidationError::InvalidRecordingManifest { .. })
+    ));
+
+    let mut bad_seg_sync = base_manifest.clone();
+    bad_seg_sync.video_segments[0].sync_segment_index = 1;
+    assert!(matches!(
+        bad_seg_sync.validate(),
+        Err(ContractValidationError::InvalidRecordingManifest { .. })
+    ));
+
+    // Unresumed pause boundary allows segment 0 but not segment 1.
+    let mut unresumed = base_manifest.clone();
+    unresumed.sync_segments.push(SyncSegmentBoundary {
+        sync_segment_index: 1,
+        paused_at_monotonic_ns: MonotonicTimestampNs::from_nanos(2_000),
+        resumed_at_monotonic_ns: None,
+        session_media_pts: MediaPts::new(90_000, Timebase::MPEG_90KHZ),
+    });
+    unresumed.validate().expect("segment 0 valid while paused");
+    unresumed.video_segments[0].sync_segment_index = 1;
+    assert!(matches!(
+        unresumed.validate(),
+        Err(ContractValidationError::InvalidRecordingManifest { .. })
+    ));
+
+    // Resumed boundary makes segment 1 valid; non-contiguous or inverted timestamps fail.
+    let mut resumed = base_manifest.clone();
+    resumed.sync_segments.push(SyncSegmentBoundary {
+        sync_segment_index: 1,
+        paused_at_monotonic_ns: MonotonicTimestampNs::from_nanos(2_000),
+        resumed_at_monotonic_ns: Some(MonotonicTimestampNs::from_nanos(3_000)),
+        session_media_pts: MediaPts::new(90_000, Timebase::MPEG_90KHZ),
+    });
+    resumed.clock_mappings[0].sync_segment_index = 1;
+    resumed.video_segments[0].sync_segment_index = 1;
+    resumed.validate().expect("resumed segment 1 valid");
+
+    let mut inverted_resume = resumed.clone();
+    inverted_resume.sync_segments[0].resumed_at_monotonic_ns =
+        Some(MonotonicTimestampNs::from_nanos(1_500));
+    assert!(matches!(
+        inverted_resume.validate(),
+        Err(ContractValidationError::InvalidRecordingManifest { .. })
+    ));
+
+    let mut bad_boundary_index = base_manifest.clone();
+    bad_boundary_index.sync_segments.push(SyncSegmentBoundary {
+        sync_segment_index: 2,
+        paused_at_monotonic_ns: MonotonicTimestampNs::from_nanos(2_000),
+        resumed_at_monotonic_ns: Some(MonotonicTimestampNs::from_nanos(3_000)),
+        session_media_pts: MediaPts::new(90_000, Timebase::MPEG_90KHZ),
+    });
+    assert!(matches!(
+        bad_boundary_index.validate(),
+        Err(ContractValidationError::InvalidRecordingManifest { .. })
+    ));
+
+    // 3. Written WAV recording tracks must enforce 48 kHz / 24-bit and finalized path.
+    let mut wrong_rate = base_manifest.clone();
+    wrong_rate.audio_tracks[0].sample_rate = SampleRate::HZ_44100;
+    assert!(matches!(
+        wrong_rate.validate(),
+        Err(ContractValidationError::InvalidRecordingManifest { .. })
+    ));
+
+    let mut wrong_bits = base_manifest.clone();
+    wrong_bits.audio_tracks[0].bit_depth = 16;
+    assert!(matches!(
+        wrong_bits.validate(),
+        Err(ContractValidationError::InvalidRecordingManifest { .. })
+    ));
+
+    let mut part_audio = base_manifest.clone();
+    part_audio.audio_tracks[0].relative_path =
+        ProjectRelativePath::new("assets/recordings/mic.wav.part").unwrap();
+    assert!(matches!(
+        part_audio.validate(),
+        Err(ContractValidationError::InvalidRecordingManifest { .. })
+    ));
+
+    // 4. Quarantined part files must end with .part.
+    let mut bad_quarantine = base_manifest;
+    bad_quarantine
+        .quarantined_part_files
+        .push(ProjectRelativePath::new("assets/recordings/committed.mp4").unwrap());
+    assert!(matches!(
+        bad_quarantine.validate(),
+        Err(ContractValidationError::InvalidRecordingManifest { .. })
+    ));
+}
+
+#[test]
+fn export_profile_enforces_aspect_preset_and_even_dimensions() {
+    let mut mismatched = ExportProfile::hd_1080p_h264(FrameRate::FPS_60);
+    mismatched.aspect_preset = AspectPreset::Portrait9x16;
+    assert!(matches!(
+        mismatched.validate(),
+        Err(ContractValidationError::InvalidExportProfile { .. })
+    ));
+
+    let mut portrait_ok = ExportProfile::hd_1080p_h264(FrameRate::FPS_30);
+    portrait_ok.dimensions = Dimensions2D::PORTRAIT_1080P;
+    portrait_ok.aspect_preset = AspectPreset::Portrait9x16;
+    portrait_ok.validate().expect("1080x1920 matches 9:16");
+
+    let mut square_ok = ExportProfile::hd_1080p_h264(FrameRate::FPS_30);
+    square_ok.dimensions = Dimensions2D::SQUARE_1080;
+    square_ok.aspect_preset = AspectPreset::Square1x1;
+    square_ok.validate().expect("1080x1080 matches 1:1");
+
+    // Odd 1:1 dimensions fail 4:2:0 H.264/HEVC validation.
+    let mut odd_h264 = square_ok;
+    odd_h264.dimensions = Dimensions2D::new(1_081, 1_081).unwrap();
+    assert!(matches!(
+        odd_h264.validate(),
+        Err(ContractValidationError::InvalidExportProfile { .. })
+    ));
+
+    // ProRes 4444 (4:4:4:4) MOV allows odd square dimensions when aspect ratio matches.
+    let odd_prores = ExportProfile {
+        container: ExportContainer::Mov,
+        video_codec: VideoCodec::ProRes4444,
+        dimensions: Dimensions2D::new(1_081, 1_081).unwrap(),
+        aspect_preset: AspectPreset::Square1x1,
+        frame_rate: FrameRate::FPS_30,
+        color: ColorDescription::sdr_rec709(),
+        include_alpha: true,
+        audio: ExportAudioConfig::pcm_s24le_stereo_48khz(),
+    };
+    odd_prores.validate().expect("valid odd ProRes 4444 square");
+}
+
+#[test]
+fn fit_within_even_rejects_degenerate_aspect_ratios_instead_of_stretching() {
+    assert_eq!(
+        Dimensions2D::new(3_840, 1)
+            .unwrap()
+            .fit_within_even(Dimensions2D::HD_1080P),
+        Err(ContractValidationError::InvalidDimensions {
+            width: 1_920,
+            height: 0,
+        })
+    );
+    assert_eq!(
+        Dimensions2D::new(1, 3_840)
+            .unwrap()
+            .fit_within_even(Dimensions2D::HD_1080P),
+        Err(ContractValidationError::InvalidDimensions {
+            width: 0,
+            height: 1_080,
+        })
+    );
+    assert_eq!(
+        Dimensions2D::new(100, 1)
+            .unwrap()
+            .fit_within_even(Dimensions2D::HD_1080P),
+        Err(ContractValidationError::InvalidDimensions {
+            width: 100,
+            height: 0,
+        })
+    );
+    assert!(matches!(
+        Dimensions2D::UHD_4K.fit_within_even(Dimensions2D::new(1_920, 1).unwrap()),
+        Err(ContractValidationError::InvalidDimensions { .. })
     ));
 }

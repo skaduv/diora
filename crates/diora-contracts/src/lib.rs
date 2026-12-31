@@ -30,8 +30,8 @@ pub use export::{
 };
 pub use ids::{
     ActorId, AssetId, BlueprintId, CONTRACT_SCHEMA_VERSION, CaptureSourceId, ClipId, ContentHash,
-    DocumentRevision, ExportTaskId, FormatVersion, ProjectId, RecordingSessionId, TrackId,
-    TransactionId,
+    DocumentRevision, ExportTaskId, FormatVersion, ProjectId, ProjectRelativePath,
+    RecordingSessionId, TrackId, TransactionId,
 };
 pub use media::{
     AssetKind, AssetPathStatus, AssetStorageMode, AudioStreamInfo, ColorDescription, ColorMatrix,
@@ -40,9 +40,10 @@ pub use media::{
     PixelFormat, ProxyAssetInfo, TransferCharacteristic, VideoStreamInfo,
 };
 pub use recording::{
-    CaptureSourceKind, ClockMappingRecord, RecordingAudioTrackRecord, RecordingSegmentRecord,
-    RecordingSessionManifest, RecordingSourceDescriptor, RecordingState, RecordingTrackKind,
-    SyncSegmentBoundary, VideoDropStats,
+    CaptureSourceKind, ClockMappingRecord, RECORDING_AUDIO_BIT_DEPTH, RECORDING_AUDIO_SAMPLE_RATE,
+    RecordingAudioTrackRecord, RecordingSegmentRecord, RecordingSessionManifest,
+    RecordingSourceDescriptor, RecordingState, RecordingTrackKind, SyncSegmentBoundary,
+    VideoDropStats,
 };
 pub use render::{
     ActorRenderItem, ActorRenderPayload, AspectPreset, CameraActorSnapshot, CameraOpticsSnapshot,

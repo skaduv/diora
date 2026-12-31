@@ -45,6 +45,10 @@ pub enum ContractValidationError {
     #[error("dimensions must be non-zero, got {width}x{height}")]
     InvalidDimensions { width: u32, height: u32 },
 
+    /// Project-relative path failed lexical containment validation.
+    #[error("invalid project-relative path: {reason}")]
+    InvalidRelativePath { reason: String },
+
     /// Content hash hex string failed length or character validation.
     #[error("invalid BLAKE3 hex digest: {reason}")]
     InvalidContentHash { reason: String },

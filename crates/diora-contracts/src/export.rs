@@ -103,8 +103,20 @@ impl ExportProfile {
         }
     }
 
-    /// Validates container, codec, alpha channel, and audio constraints per Product Plan §5.4.
+    /// Validates container, codec, alpha channel, aspect ratio, dimension parity, and audio
+    /// constraints per Product Plan §5.4.
     pub fn validate(&self) -> Result<(), ContractValidationError> {
+        if !self.aspect_preset.matches_dimensions(self.dimensions) {
+            return Err(ContractValidationError::InvalidExportProfile {
+                reason: format!(
+                    "dimensions {}x{} do not match aspect preset {:?}",
+                    self.dimensions.width(),
+                    self.dimensions.height(),
+                    self.aspect_preset
+                ),
+            });
+        }
+
         match (self.video_codec, self.container) {
             (VideoCodec::H264 | VideoCodec::Hevc, ExportContainer::Mp4) => {
                 if self.include_alpha {
@@ -112,6 +124,18 @@ impl ExportProfile {
                         reason: format!(
                             "{:?} in MP4 does not support alpha channel output; use ProRes4444 MOV",
                             self.video_codec
+                        ),
+                    });
+                }
+                if !self.dimensions.width().is_multiple_of(2)
+                    || !self.dimensions.height().is_multiple_of(2)
+                {
+                    return Err(ContractValidationError::InvalidExportProfile {
+                        reason: format!(
+                            "{:?} requires even dimensions, got {}x{}",
+                            self.video_codec,
+                            self.dimensions.width(),
+                            self.dimensions.height()
                         ),
                     });
                 }

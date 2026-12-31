@@ -71,6 +71,20 @@ pub enum AspectPreset {
     Square1x1,
 }
 
+impl AspectPreset {
+    /// Returns `true` if `dimensions` matches this preset's exact rational aspect ratio.
+    #[must_use]
+    pub const fn matches_dimensions(self, dimensions: Dimensions2D) -> bool {
+        let w = dimensions.width() as u64;
+        let h = dimensions.height() as u64;
+        match self {
+            Self::Landscape16x9 => w * 9 == h * 16,
+            Self::Portrait9x16 => w * 16 == h * 9,
+            Self::Square1x1 => w == h,
+        }
+    }
+}
+
 /// Normalized `[0.0, 1.0]` rectangle for screen crops and focus cue regions.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct NormalizedRect {

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::ContractValidationError;
-use crate::ids::{AssetId, ContentHash};
+use crate::ids::{AssetId, ContentHash, ProjectRelativePath};
 use crate::time::{FrameRate, MediaDuration, MediaPts, SampleRate};
 
 /// Kind of media or creative asset stored in or referenced by a `.diora` project (§2.3).
@@ -19,8 +19,8 @@ pub enum AssetKind {
 /// How an asset's backing file is stored relative to the `.diora` project package (§2.3).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AssetStorageMode {
-    /// Copied or recorded inside the `.diora` package (path relative to package root).
-    Managed { relative_path: String },
+    /// Copied or recorded inside the `.diora` package (lexically validated relative path).
+    Managed { relative_path: ProjectRelativePath },
     /// Explicitly kept outside the `.diora` package by user choice.
     ExternalReference { path: String },
 }
@@ -103,6 +103,10 @@ impl Dimensions2D {
     /// Scales `self` uniformly to fit inside `max_bounds` without cropping, stretching,
     /// or padding, aligning both output width and height downward to even pixel counts (`>= 2`)
     /// per Product Plan §6.5.
+    ///
+    /// Returns [`ContractValidationError::InvalidDimensions`] when either scaled axis floors
+    /// below 2 pixels and therefore cannot satisfy even-pixel alignment without distorting
+    /// the aspect ratio (for example, `3840x1` scaled into `1920x1080`).
     pub const fn fit_within_even(self, max_bounds: Self) -> Result<Self, ContractValidationError> {
         let (scaled_w, scaled_h) =
             if self.width <= max_bounds.width && self.height <= max_bounds.height {
@@ -121,8 +125,8 @@ impl Dimensions2D {
                 }
             };
 
-        let even_w = if scaled_w >= 2 { scaled_w & !1 } else { 2 };
-        let even_h = if scaled_h >= 2 { scaled_h & !1 } else { 2 };
+        let even_w = scaled_w & !1;
+        let even_h = scaled_h & !1;
         Self::new(even_w, even_h)
     }
 }
@@ -380,7 +384,7 @@ pub struct AudioStreamInfo {
 /// Metadata linking an auto-generated 1080p preview proxy back to a 4K+ source asset (§6.5).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ProxyAssetInfo {
-    pub relative_cache_path: String,
+    pub relative_cache_path: ProjectRelativePath,
     pub dimensions: Dimensions2D,
     pub source_content_hash: ContentHash,
     pub proxy_content_hash: ContentHash,
