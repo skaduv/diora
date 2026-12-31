@@ -1,0 +1,21 @@
+[package]
+name = "diora-contracts"
+description = "Shared cross-engine contracts for Diora (IDs, authoritative time, media descriptors, recording manifests, render snapshots, audio mix plans, and export events)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# Strictly pure cross-engine contract types: no windowing, GPU, media device, or OS bindings.
+[dependencies]
+glam = { workspace = true, features = ["serde"] }
+serde.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+ron.workspace = true
