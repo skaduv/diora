@@ -6,7 +6,15 @@ Diora 不在应用内托管或运行网页。网页与软件内容通过用户�
 
 ## 项目状态
 
-项目目前处于规划和工程初始化阶段。仓库包含产品规划与协作治理文档，尚未建立可构建的 Cargo workspace、应用程序或 CI，因此目前没有可下载的应用，也没有可运行的构建与测试命令。
+项目目前处于阶段一工程底座建设阶段。仓库已建立 Cargo workspace、锁定 Rust `1.101.0` 工具链与 `Cargo.lock`，并实现了跨引擎共享契约 crate `diora-contracts`；桌面应用、其余引擎 crate 与 CI 尚未建立，目前没有可下载的应用程序。
+
+基础校验命令：
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+```
 
 许可证尚未确定，仓库目前没有 `LICENSE` 文件。请勿假定本项目采用某种开源许可证。
 
